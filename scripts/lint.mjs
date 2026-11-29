@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, extname } from 'node:path'
+import { join, extname, resolve } from 'node:path'
+import { existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { filterGitignored } from './lib/git-ignored.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const fails = []
+const hasDeploymentConfig = (dir) => existsSync(join(dir, 'thatcher.config.yml'))
+const vendoringRepoConfig = resolve(ROOT, '..', '..', 'config')
+const configDir = process.env.CASEY_CONFIG_DIR
+  || (hasDeploymentConfig(vendoringRepoConfig) ? vendoringRepoConfig : join(ROOT, 'test', 'fixtures', 'config'))
 const note = (m) => fails.push(m)
 
 function walk(dir, out = []) {
@@ -42,8 +47,7 @@ try {
 
 try {
   const yaml = await import('js-yaml').then((m) => m.default || m).catch(() => null)
-  if (!process.env.CASEY_CONFIG_DIR) throw new Error('set CASEY_CONFIG_DIR to lint the deployment config')
-  const raw = readFileSync(join(process.env.CASEY_CONFIG_DIR, 'thatcher.config.yml'), 'utf8')
+  const raw = readFileSync(join(configDir, 'thatcher.config.yml'), 'utf8')
   if (yaml) {
     const doc = yaml.load(raw)
     if (!doc || typeof doc !== 'object') note('thatcher.config.yml: did not parse to an object')
@@ -108,8 +112,7 @@ for (const dir of STUB_MOCK_SCAN_DIRS) {
 }
 
 const PACKS_FORBIDDEN_IMPORTS = ['src/core', './core', '../core']
-const CONFIG_DIR = process.env.CASEY_CONFIG_DIR
-const packFiles = CONFIG_DIR ? ['pack.cjs', 'external-schema.cjs'].map((name) => join(CONFIG_DIR, name)) : []
+const packFiles = ['pack.cjs', 'external-schema.cjs'].map((name) => join(configDir, name))
 for (const f of packFiles) {
   let src = ''
   try { src = readFileSync(f, 'utf8') } catch { continue }
