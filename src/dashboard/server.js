@@ -21,6 +21,7 @@ import { registerTeam } from './routes/team.js'
 import { registerAreas } from './routes/areas.js'
 import { registerTeamImport } from './routes/team-import.js'
 import { registerFeedback } from './routes/feedback.js'
+import { registerPush } from './routes/push.js'
 import { registerClientLog } from './routes/client-log.js'
 import { registerWhatsappWebhook } from './routes/whatsapp-webhook.js'
 import { registerCases } from './routes/cases.js'
@@ -425,6 +426,7 @@ export function createDashboard(store, { port = 4000, sendReply = null, llmStatu
   registerAreas(app, deps)
   registerTeamImport(app, deps)
   registerFeedback(app, deps)
+  registerPush(app, deps)
   registerClientLog(app, deps)
   registerTiles(app, deps)
 

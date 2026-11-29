@@ -6,6 +6,7 @@ import { doLogout, doLogoutEverywhere } from '../auth.js';
 import { toast, failMsg } from '../toasts.js';
 import { Dialog } from './dialog-shell.js';
 import { openFeedback } from './feedback-dialog.js';
+import { enablePush, pushSupported } from '../push.js';
 import { word } from '../words.js';
 import { applyTheme as applyKitTheme } from 'ds/theme.js';
 const h = webjsx.createElement;
@@ -45,6 +46,15 @@ export function initTheme() {
     matchMedia('(prefers-color-scheme: dark)')
       .addEventListener('change', () => { if (!storedTheme()) applyTheme(systemTheme()); });
   } catch {  }
+}
+
+async function turnOnNotifications() {
+  try {
+    const out = await enablePush();
+    toast(out.ok ? word('ui.account_menu_notifications_on') : word('ui.account_menu_notifications_off'), out.ok ? undefined : 'err');
+  } catch (e) {
+    toast(await failMsg(e, word('ui.account_menu_notifications_off')), 'err');
+  }
 }
 
 function openLogoutEverywhereConfirm() { openModal('confirm-logout-everywhere'); }
@@ -90,6 +100,7 @@ export function AccountMenu() {
     { id: 'theme', label: state.theme === '__CASEY_THEME_LIGHT__' ? word('ui.account_menu_theme_dark') : word('ui.account_menu_theme_light'), glyph: Icon(state.theme === '__CASEY_THEME_LIGHT__' ? 'moon' : 'sun', { size: 14 }) },
     { id: 'help', label: word('ui.account_menu_help'), glyph: Icon('help', { size: 14 }) },
     { id: 'feedback', label: word('ui.account_menu_feedback'), glyph: Icon('thread', { size: 14 }) },
+    ...(pushSupported() ? [{ id: 'notifications', label: word('ui.account_menu_notifications'), glyph: Icon('megaphone', { size: 14 }) }] : []),
     { separator: true },
     { id: 'logout', label: word('ui.account_menu_logout') },
     { id: 'logout-everywhere', label: word('ui.account_menu_logout_all'), danger: true },
@@ -98,6 +109,7 @@ export function AccountMenu() {
     if (id === 'theme') chooseTheme(state.theme === '__CASEY_THEME_LIGHT__' ? '__CASEY_THEME_DARK__' : '__CASEY_THEME_LIGHT__');
     else if (id === 'help') openModal('help');
     else if (id === 'feedback') openFeedback();
+    else if (id === 'notifications') turnOnNotifications();
     else if (id === 'logout') doLogout();
     else if (id === 'logout-everywhere') openLogoutEverywhereConfirm();
   };

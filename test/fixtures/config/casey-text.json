@@ -2160,7 +2160,7 @@
   "src/dashboard/server.js#w6": "[src/dashboard/server.js#w6] {$0} {$1}",
   "src/dashboard/server.js#w7": "[src/dashboard/server.js#w7]",
   "src/dashboard/server.js#w9": "[src/dashboard/server.js#w9]",
-  "src/dashboard/server.js#w10": "[src/dashboard/server.js#w10] {$0} {$1} {$2} {$3}",
+  "src/dashboard/server.js#w10": "[src/dashboard/server.js#w10] {$0} {$1} {$2} {$3}\n\nself.addEventListener('push', (e) => {\n  e.waitUntil(self.registration.showNotification('Notification', { body: 'Open the app', icon: '/icon.svg', tag: 'open-the-app' }))\n})\n\nself.addEventListener('notificationclick', (e) => {\n  e.notification.close()\n  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => (cs.length ? cs[0].focus() : self.clients.openWindow('/app'))))\n})\n",
   "src/dashboard/server.js#w12": "[src/dashboard/server.js#w12]",
   "src/dashboard/server.js#w13": "[src/dashboard/server.js#w13]",
   "src/dashboard/server.js#w14": "[src/dashboard/server.js#w14]",
