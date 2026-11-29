@@ -9,6 +9,7 @@ import { headerSection, caseContextSection, gatherSection, replySection, speaker
 import { roleSection, feedbackSection } from './prompt-roles.js'
 import { TIER } from '../contact-tiers.js'
 import { caseyText, caseyChecksOn } from '../deployment-text.js';
+import { colloquialismSection } from '../colloquialism/live.js'
 
 const { persona } = loadDomainConfig()
 
@@ -23,6 +24,8 @@ export function caseSystemPrompt(caseRow, events, contact, speaker = null, conse
     ...gatherSection(persona, caseRow, contact, ctx),
 
     ...replySection(persona, caseRow, contact, { ...ctx, consent, ret }),
+
+    ...colloquialismSection(),
 
     ...roleSection(persona, caseRow, contact),
 
