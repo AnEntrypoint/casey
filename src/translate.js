@@ -1,5 +1,6 @@
 import { vocabWord } from './config-loader.js'
 import { caseyText } from './deployment-text.js';
+import { atLeast, resolveContactTier, TIER } from './contact-tiers.js'
 
 export const MAX_CHARS = 2000
 const RATE_PER_MIN = Number(process.env.CASEY_TRANSLATE_RATE_PER_MIN) || 10
@@ -77,6 +78,10 @@ export const translationLabel = () => vocabWord('ui.translate_label', caseyText(
 export async function translateEvent({ store, caseRow, ev, to = DEFAULT_TARGET, callLLM, rateKey, requestedBy = null }) {
   if (!(ev.kind === 'inbound' && ev.actor === 'contact')) {
     throw new TranslateError(400, 'not_a_contact_message', caseyText("src/translate.js#1"))
+  }
+  if (process.env.CASEY_TRANSLATE_PUBLIC === '0') {
+    const contact = caseRow.contact_id ? await store.getContact(caseRow.contact_id) : null
+    if (!contact || !atLeast(resolveContactTier(contact), TIER.field)) throw new TranslateError(403, 'public_translation_off', caseyText("src/translate.js#4"))
   }
   const target = normaliseTarget(to)
   const source = clean(ev.text, MAX_CHARS + 1)
