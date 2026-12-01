@@ -22,6 +22,7 @@ import { staffProgressLine } from '../team-focus.js'
 import { caseDeliveryTarget } from './handler.js'
 import { atLeast, resolveContactTier, TIER } from '../contact-tiers.js'
 import { tryRegisterByCode } from './role-registration.js'
+import { ageGate } from '../age-declaration.js'
 import { parseReport, tagList } from '../timestamp.js'
 import { controlRegistered, offeredChoices } from './turn-results.js'
 import { speakerState, noteAsked } from '../phone-persons.js'
@@ -45,6 +46,9 @@ async function intakeOne(receiver, deps, ctx, msg) {
   const { adapter, channel, external_id, replyTo, platform } = ctx
   const denied = checkAdmission({ admission, store, log, msg, channel, external_id, replyTo, platform })
   if (denied) return { done: denied }
+
+  const aged = await ageGate({ store, log, adapter, msg, channel, external_id, replyTo, platform })
+  if (aged) return { done: aged }
 
   const registered = await tryRegisterByCode({ store, log, adapter, msg, channel, external_id, replyTo, platform })
   if (registered) return { done: registered }
