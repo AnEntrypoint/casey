@@ -48,6 +48,7 @@ const FAILURE_WORDS = {
 }
 
 export function voiceFailureNote(kind) {
+  if (kind === STT_FAILURE.DISABLED) return caseyText("src/stt/readback.js#16", [FAILURE_WORDS[kind], TYPED_ONLY_CONTROLS])
   const why = FAILURE_WORDS[kind] || caseyText("src/stt/readback.js#s8")
   return caseyText("src/stt/readback.js#14", [why, TYPED_ONLY_CONTROLS, kind === STT_FAILURE.TOO_LONG ? caseyText("src/stt/readback.js#15") : ''])
 }
