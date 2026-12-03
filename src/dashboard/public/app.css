@@ -1014,10 +1014,13 @@ __CASEY_FONT_FACES__
 }
 
 @media (max-width: 700px) {
-  .ds-247420 .ds-offline-table table,
-  .ds-247420 .ds-stats-table table {
+  .ds-247420 .ds-offline-table table {
     table-layout: fixed;
     width: 100%;
+  }
+  .ds-247420 .ds-stats-table table {
+    width: 100%;
+    font-size: var(--fs-tiny);
   }
   .ds-247420 .ds-offline-table th,
   .ds-247420 .ds-offline-table td,
@@ -1026,6 +1029,17 @@ __CASEY_FONT_FACES__
     padding-inline: var(--space-1);
     overflow-wrap: break-word;
     white-space: normal;
+  }
+  .ds-247420 .ds-stats-table th {
+    text-transform: none;
+    letter-spacing: 0;
+  }
+  .ds-247420 .ds-stats-table th:first-child,
+  .ds-247420 .ds-stats-table td:first-child {
+    position: sticky;
+    left: 0;
+    min-width: 6.5rem;
+    background: var(--paper);
   }
   .ds-247420 .ds-activity-list .ds-log-row {
     display: grid;

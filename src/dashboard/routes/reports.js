@@ -2,6 +2,7 @@ import { TZ_LABEL } from '../../locale.js'
 import { tagList } from '../../timestamp.js'
 import { fmtTimeLocal } from '../../format.js'
 import { BRAND } from '../brand.js'
+import { SPARSE_BUCKET_KEY } from '../../privacy.js'
 
 const brandSlug = () => (BRAND.name || 'casey').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'casey'
 import { evData } from '../../safe.js'
@@ -233,31 +234,65 @@ export function getAuditCsv({ store, authed, csvCell, fmtTimeLocal }) {
   }
 }
 
+const TEAM_REPORT_CSS = '.lede{font-size:var(--fs-body);margin:var(--space-3) 0}.tiles{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-3) 0 var(--space-4)}.tile{border:1px solid #d8c3a8;border-radius:6px;padding:var(--space-3);flex:1 1 9rem;min-width:0}.tile .num{font-size:var(--fs-xl);font-weight:600}.tile .lbl{color:#5a6674;font-size:var(--fs-tiny)}'
+const NO_AREA = 'unknown'
+const STAGE_TEXT = {
+  new: 'src/dashboard/routes/reports.js#w41',
+  triaging: 'src/dashboard/routes/reports.js#w42',
+  in_progress: 'src/dashboard/routes/reports.js#w43',
+  waiting: 'src/dashboard/routes/reports.js#w44',
+  resolved: 'src/dashboard/routes/reports.js#w45',
+  closed: 'src/dashboard/routes/reports.js#w46',
+}
+const STAGE_ORDER = Object.keys(STAGE_TEXT)
+
+export function renderTeamReport(r, { esc, fmtTimeLocal, printableReportRow, printableReportTable, printableReport }) {
+  const days = r.period_days
+  const title = caseyText("src/dashboard/routes/reports.js#w5", [BRAND.name])
+  const p = (text) => `<p>${esc(text)}</p>`
+  const countOf = (place) => (r.by_area.find(a => a.place === place) || { count: 0 }).count
+  const breaches = Object.values(r.breaches).reduce((n, c) => n + c, 0)
+  const operators = r.by_operator
+  const sumOf = (key) => operators.reduce((n, o) => n + (o[key] || 0), 0)
+  const stageRows = Object.entries(r.by_stage)
+    .sort(([a], [b]) => (STAGE_ORDER.indexOf(a) + 1 || STAGE_ORDER.length + 1) - (STAGE_ORDER.indexOf(b) + 1 || STAGE_ORDER.length + 1))
+    .map(([s, n]) => printableReportRow([STAGE_TEXT[s] ? caseyText(STAGE_TEXT[s]) : s, String(n)]))
+  const areaRows = r.by_area
+    .filter(a => a.place !== NO_AREA && a.place !== SPARSE_BUCKET_KEY)
+    .slice(0, 20)
+    .map(a => printableReportRow([a.place, String(a.count)]))
+  const tiles = [
+    [r.totals.open, caseyText("src/dashboard/routes/reports.js#w31")],
+    [r.opened_this_period, caseyText("src/dashboard/routes/reports.js#w32", [days])],
+    [r.closed_this_period, caseyText("src/dashboard/routes/reports.js#w33", [days])],
+    [breaches, caseyText("src/dashboard/routes/reports.js#w34")],
+  ].map(([n, l]) => `<div class="tile"><div class="num">${esc(String(n))}</div><div class="lbl">${esc(l)}</div></div>`).join('')
+  const sections = [
+    `<h1>${esc(title)}</h1>`,
+    `<p class="meta">Generated ${esc(fmtTimeLocal(Math.floor(r.generated_at / 1000)))}. Covers the last ${esc(days)} days.</p>`,
+    `<p class="lede">${esc(caseyText("src/dashboard/routes/reports.js#w30", [r.totals.open, r.totals.all, days, r.opened_this_period, r.closed_this_period]))}</p>`,
+    `<div class="tiles">${tiles}</div>`,
+  ]
+  if (r.median_first_response_ms != null && r.p90_first_response_ms != null) {
+    sections.push(p(caseyText("src/dashboard/routes/reports.js#w35", [msToHrs(r.median_first_response_ms), msToHrs(r.p90_first_response_ms)])))
+  }
+  sections.push(`<h2>By stage</h2>${printableReportTable(['stage', 'cases'], stageRows)}`)
+  sections.push(`<h2>Hotspots by area</h2>${printableReportTable(['area', 'cases'], areaRows)}`)
+  if (r.by_area.length > 20) sections.push(`<p class="meta">Showing 20 of ${esc(r.by_area.length)} areas. The CSV export lists all of them.</p>`)
+  if (countOf(NO_AREA)) sections.push(p(caseyText("src/dashboard/routes/reports.js#w36", [countOf(NO_AREA)])))
+  if (countOf(SPARSE_BUCKET_KEY)) sections.push(p(caseyText("src/dashboard/routes/reports.js#w37", [countOf(SPARSE_BUCKET_KEY)])))
+  if (operators.length) {
+    sections.push(`<h2>Team workload</h2>${p(caseyText("src/dashboard/routes/reports.js#w38", [sumOf('open_assigned'), sumOf('stale_claims'), sumOf('replies_24h')]))}`)
+  }
+  return printableReport(title, sections.join(''), TEAM_REPORT_CSS)
+}
+
 export function getReportHtml(deps) {
-  const { authed, esc, fmtTimeLocal, printableReportRow, printableReport } = deps
   return async (req, res) => {
-    if (!authed(req)) return res.status(401).json({ error: 'unauthorized' })
+    if (!deps.authed(req)) return res.status(401).json({ error: 'unauthorized' })
     const { report: r } = await gatherReport(deps, reportDays(req))
-    const row = (k, v) => printableReportRow([k, v])
-    const stageRows = Object.entries(r.by_stage).map(([s, n]) => row(s, n)).join('')
-    const areaRows = r.by_area.slice(0, 20).map(a => row(a.place, a.count)).join('')
-    const areaNote = r.by_area.length > 20 ? `<p class="meta">Showing 20 of ${esc(r.by_area.length)} areas. The CSV export lists all of them.</p>` : ''
-    const breachRows = Object.entries(r.breaches).map(([b, n]) => row(b, n)).join('') || row('none', 0)
-    const opHead = printableReportRow(['operator', 'open', caseyText("src/dashboard/routes/reports.js#w2"), 'replies 24h', caseyText("src/dashboard/routes/reports.js#w3"), caseyText("src/dashboard/routes/reports.js#w4")])
-    const opRows = r.by_operator.map(o =>
-      printableReportRow([o.name, o.open_assigned, o.stale_claims, o.replies_24h, msToHrs(o.first_reply_ms_median), msToHrs(o.oldest_waiting_ms)])).join('')
-      || printableReportRow(['none', '0', '0', '0', '', ''])
-    const title = caseyText("src/dashboard/routes/reports.js#w5", [BRAND.name])
-    const body = `<h1>${esc(title)}</h1>`
-      + `<p class="meta">Generated ${esc(fmtTimeLocal(Math.floor(r.generated_at / 1000)))}. Covers the last ${esc(r.period_days)} days.</p>`
-      + `<h2>Totals</h2><table>${row(caseyText("src/dashboard/routes/reports.js#w7"), r.totals.all)}${row('open', r.totals.open)}${row('closed', r.totals.closed)}${row(caseyText("src/dashboard/routes/reports.js#w8"), r.opened_this_period)}${row(caseyText("src/dashboard/routes/reports.js#w9"), r.closed_this_period)}</table>`
-      + `<h2>Response time</h2><table>${row(caseyText("src/dashboard/routes/reports.js#w11"), msToHrs(r.median_first_response_ms))}${row(caseyText("src/dashboard/routes/reports.js#w12"), msToHrs(r.p90_first_response_ms))}</table>`
-      + `<h2>By stage</h2><table>${stageRows}</table>`
-      + `<h2>Hotspots by area</h2><table>${areaRows || row('none', 0)}</table>${areaNote}`
-      + `<h2>Team workload</h2><table>${opHead}${opRows}</table>`
-      + `<h2>Current health breaches</h2><table>${breachRows}</table>`
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(printableReport(title, body))
+    res.send(renderTeamReport(r, deps))
   }
 }
 
