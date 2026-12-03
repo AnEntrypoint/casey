@@ -28,10 +28,11 @@ export async function gatherReport({ store, isOpenCase, getRoster }, days) {
     .filter(isOpenCase)
     .flatMap(c => classifyCaseHealth(c, now, thresholds))
   const staleMs = Number.isFinite(thresholds?.staleMs) ? thresholds.staleMs : 24 * 3600 * 1000
-  const { buildReport } = await import('../../report.js')
+  const { buildReport, buildDailySeries } = await import('../../report.js')
   const named = await assigneeNamer(store, cases.filter(isOpenCase))
   const report = buildReport(cases, eventsByCaseId, breachRows, now, days, [...await getRoster(), ...named.rosterEntries()], staleMs)
-  return { report, cases, eventsByCaseId, thresholds, now }
+  const series = buildDailySeries(cases, eventsByCaseId, now, days)
+  return { report, series, cases, eventsByCaseId, thresholds, now }
 }
 
 export async function gatherHandover({ store, isOpenCase, rankAttention }) {
@@ -234,7 +235,7 @@ export function getAuditCsv({ store, authed, csvCell, fmtTimeLocal }) {
   }
 }
 
-const TEAM_REPORT_CSS = '.lede{font-size:var(--fs-body);margin:var(--space-3) 0}.tiles{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-3) 0 var(--space-4)}.tile{border:1px solid #d8c3a8;border-radius:6px;padding:var(--space-3);flex:1 1 9rem;min-width:0}.tile .num{font-size:var(--fs-xl);font-weight:600}.tile .lbl{color:#5a6674;font-size:var(--fs-tiny)}'
+const TEAM_REPORT_CSS = '.chart{max-width:100%;height:auto}.lede{font-size:var(--fs-body);margin:var(--space-3) 0}.tiles{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-3) 0 var(--space-4)}.tile{border:1px solid #d8c3a8;border-radius:6px;padding:var(--space-3);flex:1 1 9rem;min-width:0}.tile .num{font-size:var(--fs-xl);font-weight:600}.tile .lbl{color:#5a6674;font-size:var(--fs-tiny)}'
 const NO_AREA = 'unknown'
 const STAGE_TEXT = {
   new: 'src/dashboard/routes/reports.js#w41',
@@ -246,7 +247,53 @@ const STAGE_TEXT = {
 }
 const STAGE_ORDER = Object.keys(STAGE_TEXT)
 
-export function renderTeamReport(r, { esc, fmtTimeLocal, printableReportRow, printableReportTable, printableReport }) {
+const CHART_BAR = '#a0521f'
+const CHART_CLOSED = '#2f6f4f'
+const CHART_AXIS = '#5a6674'
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const shortDay = (key) => { const [, m, d] = key.split('-'); return `${Number(d)} ${MONTH_SHORT[Number(m) - 1]}` }
+const lastDays = (now, days) => Array.from({ length: days }, (_, i) => new Date(now - (days - 1 - i) * 86400000).toISOString().slice(0, 10))
+
+function barChartSvg(rows, { esc, ariaLabel, axisLabel }) {
+  const width = 440, labelW = 130, valueW = 44, rowH = 30
+  const plotW = width - labelW - valueW
+  const max = Math.max(1, ...rows.map((r) => r.value))
+  const body = rows.map((r, i) => {
+    const y = i * rowH
+    const w = Math.round((r.value / max) * plotW)
+    return `<text x="0" y="${y + 18}" font-size="15">${esc(r.label)}</text>`
+      + `<rect x="${labelW}" y="${y + 5}" width="${w}" height="18" fill="${CHART_BAR}"></rect>`
+      + `<text x="${labelW + w + 6}" y="${y + 18}" font-size="15">${esc(String(r.value))}</text>`
+  }).join('')
+  const height = rows.length * rowH + 26
+  return `<svg class="chart" role="img" aria-label="${esc(ariaLabel)}" viewBox="0 0 ${width} ${height}" width="${width}">`
+    + `<line x1="${labelW}" y1="0" x2="${labelW}" y2="${rows.length * rowH}" stroke="${CHART_AXIS}"></line>`
+    + body
+    + `<text x="${labelW}" y="${height - 6}" font-size="14" fill="${CHART_AXIS}">${esc(axisLabel)}</text>`
+    + '</svg>'
+}
+
+function lineChartSvg(days, opened, closed, max, { esc, ariaLabel }) {
+  const width = 440, height = 230, padL = 44, padR = 12, padT = 12, padB = 30
+  const plotW = width - padL - padR, plotH = height - padT - padB
+  const x = (i) => (days.length < 2 ? padL + plotW / 2 : padL + (i * plotW) / (days.length - 1))
+  const y = (v) => padT + plotH - (v / max) * plotH
+  const line = (vals, color) => `<path d="${vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}" fill="none" stroke="${color}" stroke-width="2"></path>`
+    + vals.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="3" fill="${color}"></circle>`).join('')
+  const step = Math.max(1, Math.ceil((days.length - 1) / 3))
+  const labelled = days.map((_, i) => i).filter((i) => i === 0 || i === days.length - 1 || (i % step === 0 && days.length - 1 - i >= step))
+  return `<svg class="chart" role="img" aria-label="${esc(ariaLabel)}" viewBox="0 0 ${width} ${height}" width="${width}">`
+    + `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="${CHART_AXIS}"></line>`
+    + `<line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="${CHART_AXIS}"></line>`
+    + `<text x="${padL - 6}" y="${padT + plotH}" font-size="14" text-anchor="end" fill="${CHART_AXIS}">0</text>`
+    + `<text x="${padL - 6}" y="${padT + 10}" font-size="14" text-anchor="end" fill="${CHART_AXIS}">${max}</text>`
+    + labelled.map((i) => `<text x="${x(i).toFixed(1)}" y="${height - 8}" font-size="14" text-anchor="${i === 0 ? 'start' : i === days.length - 1 ? 'end' : 'middle'}" fill="${CHART_AXIS}">${esc(shortDay(days[i]))}</text>`).join('')
+    + line(opened, CHART_BAR) + line(closed, CHART_CLOSED)
+    + '</svg>'
+}
+
+export function renderTeamReport(r, deps, series = { opened_by_day: {}, closed_by_day: {} }) {
+  const { esc, fmtTimeLocal, printableReportRow, printableReportTable, printableReport } = deps
   const days = r.period_days
   const title = caseyText("src/dashboard/routes/reports.js#w5", [BRAND.name])
   const p = (text) => `<p>${esc(text)}</p>`
@@ -256,11 +303,16 @@ export function renderTeamReport(r, { esc, fmtTimeLocal, printableReportRow, pri
   const sumOf = (key) => operators.reduce((n, o) => n + (o[key] || 0), 0)
   const stageRows = Object.entries(r.by_stage)
     .sort(([a], [b]) => (STAGE_ORDER.indexOf(a) + 1 || STAGE_ORDER.length + 1) - (STAGE_ORDER.indexOf(b) + 1 || STAGE_ORDER.length + 1))
-    .map(([s, n]) => printableReportRow([STAGE_TEXT[s] ? caseyText(STAGE_TEXT[s]) : s, String(n)]))
+    .map(([s, n]) => ({ label: STAGE_TEXT[s] ? caseyText(STAGE_TEXT[s]) : s, value: n }))
   const areaRows = r.by_area
     .filter(a => a.place !== NO_AREA && a.place !== SPARSE_BUCKET_KEY)
     .slice(0, 20)
     .map(a => printableReportRow([a.place, String(a.count)]))
+  const dates = lastDays(r.generated_at, days)
+  const opened = dates.map((k) => series.opened_by_day[k] || 0)
+  const closed = dates.map((k) => series.closed_by_day[k] || 0)
+  const chartMax = Math.max(1, ...opened, ...closed)
+  const located = r.by_area.reduce((n, a) => n + a.count, 0) - countOf(NO_AREA)
   const tiles = [
     [r.totals.open, caseyText("src/dashboard/routes/reports.js#w31")],
     [r.opened_this_period, caseyText("src/dashboard/routes/reports.js#w32", [days])],
@@ -276,8 +328,15 @@ export function renderTeamReport(r, { esc, fmtTimeLocal, printableReportRow, pri
   if (r.median_first_response_ms != null && r.p90_first_response_ms != null) {
     sections.push(p(caseyText("src/dashboard/routes/reports.js#w35", [msToHrs(r.median_first_response_ms), msToHrs(r.p90_first_response_ms)])))
   }
-  sections.push(`<h2>By stage</h2>${printableReportTable(['stage', 'cases'], stageRows)}`)
-  sections.push(`<h2>Hotspots by area</h2>${printableReportTable(['area', 'cases'], areaRows)}`)
+  sections.push(`<h2>By stage</h2>${stageRows.length
+    ? barChartSvg(stageRows, { esc, ariaLabel: caseyText("src/dashboard/routes/reports.js#w54"), axisLabel: caseyText("src/dashboard/routes/reports.js#w47") }) + p(caseyText("src/dashboard/routes/reports.js#w48", [r.totals.all]))
+    : '<p>none</p>'}`)
+  sections.push(`<h2>${esc(caseyText("src/dashboard/routes/reports.js#w49"))}</h2>`
+    + `<p class="meta"><span style="color:${CHART_BAR}">&#9632;</span> ${esc(caseyText("src/dashboard/routes/reports.js#w50"))} &nbsp; <span style="color:${CHART_CLOSED}">&#9632;</span> ${esc(caseyText("src/dashboard/routes/reports.js#w51"))}</p>`
+    + lineChartSvg(dates, opened, closed, chartMax, { esc, ariaLabel: caseyText("src/dashboard/routes/reports.js#w55") })
+    + p(caseyText("src/dashboard/routes/reports.js#w56", [chartMax]))
+    + p(caseyText("src/dashboard/routes/reports.js#w53", [r.opened_this_period, r.closed_this_period, days])))
+  sections.push(`<h2>Hotspots by area</h2>${p(caseyText("src/dashboard/routes/reports.js#w52", [located, r.by_area.reduce((n, a) => n + a.count, 0)]))}${printableReportTable(['area', 'cases'], areaRows)}`)
   if (r.by_area.length > 20) sections.push(`<p class="meta">Showing 20 of ${esc(r.by_area.length)} areas. The CSV export lists all of them.</p>`)
   if (countOf(NO_AREA)) sections.push(p(caseyText("src/dashboard/routes/reports.js#w36", [countOf(NO_AREA)])))
   if (countOf(SPARSE_BUCKET_KEY)) sections.push(p(caseyText("src/dashboard/routes/reports.js#w37", [countOf(SPARSE_BUCKET_KEY)])))
@@ -290,9 +349,9 @@ export function renderTeamReport(r, { esc, fmtTimeLocal, printableReportRow, pri
 export function getReportHtml(deps) {
   return async (req, res) => {
     if (!deps.authed(req)) return res.status(401).json({ error: 'unauthorized' })
-    const { report: r } = await gatherReport(deps, reportDays(req))
+    const { report: r, series } = await gatherReport(deps, reportDays(req))
     res.setHeader('Content-Type', 'text/html; charset=utf-8')
-    res.send(renderTeamReport(r, deps))
+    res.send(renderTeamReport(r, deps, series))
   }
 }
 

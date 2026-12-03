@@ -17,17 +17,6 @@ const statusLabel = (s) => (STATUS_LABELS[s] ? word(STATUS_LABELS[s]) : nice(s))
 
 const bars = (rows, labelKey) => rows.map((r) => ({ label: nice(r[labelKey]), value: r.count }));
 
-export function WordCloud(rows) {
-  const named = rows.filter((r) => r.disease !== SPARSE);
-  if (!named.length) return null;
-  const max = Math.max(...named.map((r) => r.count));
-  return h('ul', { class: 'rep-cloud', 'aria-label': word('ui.disease_reports_panel_cloud_aria') },
-    ...named.slice(0, 30).map((r) => {
-      const step = 1 + Math.min(4, Math.floor((r.count / max) * 4.999));
-      return h('li', { key: r.disease, class: 'rep-cloud-w rep-cloud-' + step, title: word(r.count === 1 ? 'ui.disease_reports_panel_case_one' : 'ui.disease_reports_panel_case_many', { count: r.count }) }, nice(r.disease));
-    }));
-}
-
 const FILE_KIND_KEYS = { csv: 'ui.disease_reports_panel_kind_csv', text: 'ui.disease_reports_panel_kind_text' };
 const fileKindLabel = (kind) => (FILE_KIND_KEYS[kind] ? word(FILE_KIND_KEYS[kind]) : kind);
 
@@ -95,7 +84,7 @@ export function DiseaseReportsPanel() {
       ] }),
       r.ruled_out ? h('p', { class: 'casey-hint' }, word('ui.disease_reports_panel_ruled_out', { count: r.ruled_out })) : null,
       suspected ? Section({ title: word('ui.disease_reports_panel_certainty_title'), children: [BarChart({ items: statuses.map((x) => ({ label: statusLabel(x.status), value: x.count })) }), h('p', { class: 'casey-hint' }, word('ui.disease_reports_panel_certainty_note'))] }) : null,
-      diseases.length ? Section({ title: word('ui.disease_reports_panel_found_title'), children: h('div', { class: 'rep-stack' }, WordCloud(diseases), BarChart({ items: bars([...diseases, ...rareRow].slice(0, 12), 'disease') })) }) : null,
+      diseases.length ? Section({ title: word('ui.disease_reports_panel_found_title'), children: h('div', { class: 'rep-stack' }, BarChart({ items: bars([...diseases, ...rareRow].slice(0, 12), 'disease') }), h('p', { class: 'casey-hint' }, word('ui.disease_reports_panel_found_total', { total: orBelow(r.total) })), sparse ? h('p', { class: 'casey-hint' }, word('ui.disease_reports_panel_sparse', { k: r.k })) : null) }) : null,
       conclusions.length ? Section({ title: word('ui.disease_reports_panel_advice_title'), children: [BarChart({ items: bars(conclusions, 'conclusion') }), h('p', { class: 'casey-hint' }, word('ui.disease_reports_panel_advice_note', { with_conclusion: orBelow(r.with_conclusion), total: orBelow(r.total) }))] }) : null,
       areas.length ? Section({ title: word('ui.disease_reports_panel_where_title'), children: [BarChart({ items: bars(areas.slice(0, 12), 'region') })] }) : null,
       districts.length ? Section({ title: word('ui.disease_reports_panel_district_title'), children: [BarChart({ items: bars(districts.slice(0, 12), 'district') }), h('p', { class: 'casey-hint' }, word('ui.disease_reports_panel_district_note'))] }) : null,
@@ -103,7 +92,6 @@ export function DiseaseReportsPanel() {
       r.by_month.length ? Section({ title: word('ui.disease_reports_panel_when_title', { grain: grainName }), children: [BarChart({ items: r.by_month.slice().sort((a, b) => String(a.month).localeCompare(String(b.month))).map((x) => ({ label: nice(x.month), value: x.count })) })] }) : null,
       r.by_disease_region.length ? Section({ title: word('ui.disease_reports_panel_by_area_title'), children: [Table({ headers: [word('ui.disease_reports_panel_h_disease'), word('ui.disease_reports_panel_h_area'), word('ui.disease_reports_panel_h_cases')], rows: r.by_disease_region.slice(0, 25).map((x) => [nice(x.disease), nice(x.region), String(x.count)]), striped: true, compact: true, emptyText: word('ui.disease_reports_panel_nothing_yet') })] }) : null,
       byDiseaseConclusion.length ? Section({ title: word('ui.disease_reports_panel_advice_by_disease'), children: [Table({ headers: [word('ui.disease_reports_panel_h_disease'), word('ui.disease_reports_panel_h_advice'), word('ui.disease_reports_panel_h_cases')], rows: byDiseaseConclusion.slice(0, 25).map((x) => [nice(x.disease), x.conclusion, String(x.count)]), striped: true, compact: true, emptyText: word('ui.disease_reports_panel_nothing_yet') })] }) : null,
-      SavedMonthlyReports(),
-          sparse ? h('p', { class: 'casey-hint' }, word('ui.disease_reports_panel_sparse', { k: r.k })) : null),
+      SavedMonthlyReports()),
   });
 }

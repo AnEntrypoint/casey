@@ -33,12 +33,15 @@ export function GeoPanel({ railed = false } = {}) {
     loader.ensureLoaded();
     const body = loader.slot(() => {
         const places = (state._geo && state._geo.places) || [];
-        return places.length
-            ? Table({
+        if (!places.length) return Alert({ kind: 'info', children: word('ui.geo_panel_none') });
+        const total = places.reduce((n, p) => n + p.count, 0);
+        const unlocated = (places.find((p) => p.place === 'unknown') || { count: 0 }).count;
+        return h('div', null,
+            h('p', { class: 'casey-hint' }, word('ui.geo_panel_coverage', { located: total - unlocated, total })),
+            Table({
                 headers: [word('ui.geo_panel_h_place'), word('ui.geo_panel_h_count'), word('ui.geo_panel_h_mix'), word('ui.geo_panel_h_latest')],
                 rows: places.map((p) => [placeLabel(p.place), String(p.count), mixOf(p), fmtTime(p.latest) || NO_TIME_TEXT]),
-            })
-            : Alert({ kind: 'info', children: word('ui.geo_panel_none') });
+            }));
     });
     if (railed) return body;
     return Panel({ children: [body] });

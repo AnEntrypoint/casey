@@ -5,6 +5,11 @@ import { buildGeo } from './geo.js'
 import { buildWorkload } from './workload.js'
 import { isOpenCase } from './format.js'
 
+export function buildDailySeries(cases, eventsByCaseId, now = Date.now(), days = 14) {
+  const overview = buildOverview(cases, eventsByCaseId, now, days * 24 * 3600 * 1000)
+  return { opened_by_day: overview.opened_by_day, closed_by_day: overview.closed_by_day }
+}
+
 export function buildReport(cases, eventsByCaseId, breachRows, now = Date.now(), days = 14, roster = [], staleMs = 24 * 3600 * 1000) {
   const overview = buildOverview(cases, eventsByCaseId, now, days * 24 * 3600 * 1000)
   const open = (cases || []).filter(isOpenCase)
