@@ -56,27 +56,35 @@ function trendLine(rep, month) {
 }
 
 export function digestText(rep, month) {
+  const named = rep.by_disease.filter(d => d.disease !== SPARSE_BUCKET_KEY).slice(0, TOP_DISEASES)
+  const bottom = rep.month_cases < MIN_AGGREGATE_CELL
+    ? caseyText("src/report-digest.js#w22")
+    : !rep.total
+      ? caseyText("src/report-digest.js#w23")
+      : named.length
+        ? caseyText("src/report-digest.js#w24", [rep.total, printName(named[0].disease), named[0].count])
+        : caseyText("src/report-digest.js#w25", [rep.total])
   const lines = [
+    bottom,
     caseyText("src/report-digest.js#w3", [month, rep.truncated ? ' (INCOMPLETE)' : '']),
     caseyText("src/report-digest.js#w4", [fmtTimeLocal(Date.now()), TZ_LABEL]),
   ]
   if (rep.month_cases < MIN_AGGREGATE_CELL) {
-    lines.push(caseyText("src/report-digest.js#w5", [MIN_AGGREGATE_CELL]))
+    lines.push(caseyText("src/report-digest.js#w5"))
   } else if (!rep.total) {
-    lines.push(caseyText("src/report-digest.js#w6", [MIN_AGGREGATE_CELL]))
+    lines.push(caseyText("src/report-digest.js#w6"))
   } else {
     lines.push(caseyText("src/report-digest.js#w7", [rep.total]))
     const suspected = rep.by_status.find(x => x.status === 'suspected')
     if (suspected) lines.push(caseyText("src/report-digest.js#w8", [suspected.count]))
     if (rep.ruled_out) lines.push(caseyText("src/report-digest.js#w9", [rep.ruled_out]))
-    const named = rep.by_disease.filter(d => d.disease !== SPARSE_BUCKET_KEY).slice(0, TOP_DISEASES)
     lines.push(caseyText("src/report-digest.js#w10") + (named.length ? named.map(d => `${printName(d.disease)} ${d.count}`).join(', ') : caseyText("src/report-digest.js#w11")))
     lines.push(caseyText("src/report-digest.js#w12") + (rep.by_district.length ? rep.by_district.map(d => `${printName(d.district)} ${d.count}`).join(', ') : caseyText("src/report-digest.js#w13")))
     lines.push(trendLine(rep, month))
     lines.push(caseyText("src/report-digest.js#w14") + (rep.by_conclusion.length ? rep.by_conclusion.map(c => `${printName(c.conclusion)} ${c.count}`).join(', ') : caseyText("src/report-digest.js#w15")))
   }
-  lines.push(caseyText("src/report-digest.js#w16") + (rep.total && rep.with_photo != null ? rep.with_photo + ' of ' + rep.total : caseyText("src/report-digest.js#w17", [MIN_AGGREGATE_CELL])))
-  lines.push(caseyText("src/report-digest.js#w18") + (rep.closed_without_diagnosis ?? caseyText("src/report-digest.js#w19", [MIN_AGGREGATE_CELL])))
+  lines.push(caseyText("src/report-digest.js#w16") + (rep.total && rep.with_photo != null ? rep.with_photo + ' of ' + rep.total : caseyText("src/report-digest.js#w17")))
+  lines.push(caseyText("src/report-digest.js#w18") + (rep.closed_without_diagnosis ?? caseyText("src/report-digest.js#w19")))
   if (rep.truncated) lines.push(caseyText("src/report-digest.js#w20"))
   lines.push(caseyText("src/report-digest.js#w21", [MIN_AGGREGATE_CELL]))
   return lines.join('\n')
