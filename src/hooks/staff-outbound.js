@@ -56,6 +56,11 @@ export async function outboundRefusal(store, caseRow, { canSend = null, sendRepl
   return { recent }
 }
 
+export async function operatorSendRefusal(store, caseRow) {
+  const refusal = await outboundRefusal(store, caseRow, { sendReply: true })
+  return refusal.error || null
+}
+
 export async function sendStaffMessage({ store, sendReply, canSend = null, caseRow, text, staff, extra = {}, claim = true, answers = true, dropTags = [], now = Date.now() }) {
   const body = String(text || '').trim()
   if (!body) return refusedSend('empty')

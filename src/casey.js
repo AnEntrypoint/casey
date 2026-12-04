@@ -20,7 +20,7 @@ import { mergeTag } from './hooks/heuristics.js'
 import { caseDeliveryTarget, splitExternalId } from './hooks/handler.js'
 import { disposeAgent } from './agent/run-turn.js'
 import { applyDeliveryStatus, snapshotDeliveryStatus, countUndeliveredCases } from './delivery-status.js'
-import { proactiveRefusal } from './proactive-sends.js'
+import { operatorSendRefusal } from './hooks/staff-outbound.js'
 import { caseyText } from './deployment-text.js';
 
 const CASE_HEALTH_SET = new Set(ALL_HEALTH_TAGS)
@@ -230,7 +230,7 @@ export class Casey {
   }
 
   async sendReply(caseRow, text) {
-    const noStart = proactiveRefusal({})
+    const noStart = await operatorSendRefusal(this.store, caseRow)
     if (noStart) throw new Error(noStart)
     const a = this.adapters[caseRow.channel]
     if (a?.send) await a.send({ to: caseDeliveryTarget(caseRow), text })
