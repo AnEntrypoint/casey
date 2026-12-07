@@ -62,6 +62,9 @@ export function DiseaseReportsPanel() {
   return Panel({
     title: word('ui.disease_reports_panel_title'),
     children: h('div', { class: 'rep-stack' },
+      h('p', { class: 'lede' }, top
+        ? word('ui.disease_reports_panel_bottom_line', { total: orBelow(r.total), diseases: diseases.length, top: nice(top.disease) })
+        : word('ui.disease_reports_panel_bottom_line_none')),
       ReportFilters({ grain: true }),
       h('p', { class: 'casey-hint' }, h('a', { href: printDiseaseUrl({ ...windowParams(), grain: rf.grain }), class: 'ds-link', target: '_blank', rel: 'noopener', 'aria-label': word('ui.disease_reports_panel_print_aria') }, word('ui.disease_reports_panel_print'))),
       rd.generatedAt ? h('p', { class: 'casey-hint' }, word('ui.disease_reports_panel_as_of', {

@@ -221,6 +221,7 @@ export function ResolvedMapPanel() {
     title: word('ui.resolved_map_panel_title'),
     children: h('div', { class: 'rep-stack' },
       ReportFilters(),
+      h('p', { id: 'rm-summary', class: 'lede', 'aria-live': rm.playing ? 'off' : 'polite' }, summary + (rd.points.withheld ? word('ui.resolved_map_panel_withheld', { count: rd.points.withheld, k: rd.points.k }) : '')),
       rd.loading || (rm.mode !== 'dots' && rm.heatBusy) ? h('p', { class: 'casey-hint', 'aria-live': 'polite' }, word('ui.resolved_map_panel_updating')) : null,
       FilterPills({ label: word('ui.resolved_map_panel_what_shows'), options: MODES, selected: rm.mode, onSelect: (v) => { rm.mode = v; rm.heat = null; schedule(); } }),
       rm.mode !== 'all' && speciesKinds.length > 1 ? FilterPills({ label: word('ui.resolved_map_panel_animal'), options: [{ id: '', label: word('ui.resolved_map_panel_every_animal') }, ...speciesKinds.map((k) => ({ id: k, label: k }))], selected: rm.kind, onSelect: (v) => { rm.kind = v; rm.heat = null; schedule(); } }) : null,
@@ -237,6 +238,6 @@ export function ResolvedMapPanel() {
         Btn({ key: 'play', variant: rm.playing ? 'primary' : 'default', children: [Icon(rm.playing ? 'pause' : 'play', { size: 15 }), rm.playing ? word('ui.resolved_map_panel_pause') : word('ui.resolved_map_panel_play')], onClick: () => togglePlay(weeks), 'aria-label': rm.playing ? word('ui.resolved_map_panel_pause_aria') : word('ui.resolved_map_panel_play_aria') }),
         Slider({ key: 'sl', label: word('ui.resolved_map_panel_slider', { when: until ? say(until) : word('ui.resolved_map_panel_now') }), min: 0, max: weeks.length - 1, step: 1, value: rm.idx, onChange: (v) => { stop(); rm.idx = Math.round(v); schedule(); } })) : null,
       truncatedNote,
-          h('p', { id: 'rm-summary', class: 'casey-hint', 'aria-live': rm.playing ? 'off' : 'polite' }, summary + (rd.points.withheld ? word('ui.resolved_map_panel_withheld', { count: rd.points.withheld, k: rd.points.k }) : ''))),
+    ),
   });
 }

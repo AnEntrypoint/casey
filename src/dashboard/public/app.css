@@ -90,6 +90,12 @@ html.ds-247420[data-casey-theme="__CASEY_THEME_DARK__"] { background: var(--ink)
 .ds-map-chrome { position: absolute; inset: 0; z-index: var(--z-raised); pointer-events: none; }
 .ds-map-chrome > * { pointer-events: auto; }
 
+.ds-map-chrome > .ds-map-bottom-line {
+  position: absolute; top: var(--space-3); left: var(--space-3); right: var(--space-3);
+  margin: 0; padding: var(--space-2) var(--space-3); max-width: 560px;
+  background: var(--bg-2); border-radius: var(--r-2); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
 .ds-map-chrome > .ds-map-legend {
   position: absolute; left: var(--space-3); bottom: var(--space-3);
   max-width: 260px; max-height: 40%; overflow-y: auto; margin: 0;

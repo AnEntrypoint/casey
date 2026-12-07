@@ -36,8 +36,14 @@ export function GeoPanel({ railed = false } = {}) {
         if (!places.length) return Alert({ kind: 'info', children: word('ui.geo_panel_none') });
         const total = places.reduce((n, p) => n + p.count, 0);
         const unlocated = (places.find((p) => p.place === 'unknown') || { count: 0 }).count;
+        const located = total - unlocated;
+        const top = places.find((p) => !PLACE_KEY[p.place]);
+        const bottomLine = top
+            ? word('ui.geo_panel_bottom_line', { located, total, top: placeLabel(top.place), top_count: top.count })
+            : word('ui.geo_panel_bottom_line_none');
         return h('div', null,
-            h('p', { class: 'casey-hint' }, word('ui.geo_panel_coverage', { located: total - unlocated, total })),
+            h('p', { class: 'lede' }, bottomLine),
+            h('p', { class: 'casey-hint' }, word('ui.geo_panel_coverage', { located, total })),
             Table({
                 headers: [word('ui.geo_panel_h_place'), word('ui.geo_panel_h_count'), word('ui.geo_panel_h_mix'), word('ui.geo_panel_h_latest')],
                 rows: places.map((p) => [placeLabel(p.place), String(p.count), mixOf(p), fmtTime(p.latest) || NO_TIME_TEXT]),

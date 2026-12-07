@@ -106,13 +106,20 @@ function mapTextEquivalent() {
     return parts.join(' ');
 }
 
+function mapBottomLine() {
+    if (!hasLoadedOnce() || loadError()) return null;
+    const c = counts();
+    if (!c.plotted) return null;
+    return h('p', { class: 'ds-map-bottom-line' }, word('ui.map_panel_bottom_line', { plotted: c.plotted, attention: c.attention }));
+}
+
 export function MapPanel() {
     const note = mapStateNote();
     return h('div', { class: 'ds-map-shell' },
         h('h2', { id: MAP_HEADING_ID, class: 'sr-only' }, word('ui.map_panel_heading')),
         h('p', { id: MAP_SUMMARY_ID, class: 'sr-only', 'data-map-text-equivalent': '' }, mapTextEquivalent()),
         mapCanvas(),
-        h('div', { class: 'ds-map-chrome' }, mapLegend()),
+        h('div', { class: 'ds-map-chrome' }, mapBottomLine(), mapLegend()),
         note
             ? h('div', { class: 'ds-map-overlay-error', role: note.kind === 'error' ? 'alert' : 'status' },
                 Alert({ kind: note.kind, children: note.text }))
