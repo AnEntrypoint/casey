@@ -81,8 +81,14 @@ registerModalBody('stats', StatsPanel);
 registerModalBody('settings', SettingsPanel);
 registerModalBody('help', () => HelpOverlay({ open: true, onClose: closeModal, onShowOnboarding: () => openModal('onboarding') }));
 registerModalBody('onboarding', () => OnboardingOverlay({ open: true, onClose: () => { markOnboarded(); closeModal(); } }));
+const TIPS_DISMISS_ATTEMPTS = 3;
 async function dismissTips() {
-  try { await api.postTipsDismissed(); } catch { toast(word('ui.skills_dismiss_failed'), 'warn'); return; }
+  for (let attempt = 1; ; attempt++) {
+    try { await api.postTipsDismissed(); break; } catch {
+      if (attempt >= TIPS_DISMISS_ATTEMPTS) { toast(word('ui.skills_dismiss_failed'), 'warn'); return; }
+      await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+    }
+  }
   if (state.currentUser) state.currentUser.tips_dismissed = true;
   closeModal();
 }
