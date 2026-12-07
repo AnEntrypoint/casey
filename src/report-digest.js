@@ -55,6 +55,20 @@ function trendLine(rep, month) {
   return caseyText("src/report-digest.js#w2", [before, parts.join('; ')])
 }
 
+function headlineTable(rep) {
+  const rows = [[caseyText('src/report-digest.js#w28'), String(rep.total)]]
+  const suspected = rep.by_status.find(x => x.status === 'suspected')
+  if (suspected) rows.push([caseyText('src/report-digest.js#w29'), String(suspected.count)])
+  if (rep.ruled_out) rows.push([caseyText('src/report-digest.js#w30'), String(rep.ruled_out)])
+  rows.push([caseyText('src/report-digest.js#w31'), rep.total && rep.with_photo != null ? rep.with_photo + ' of ' + rep.total : caseyText('src/report-digest.js#w17')])
+  rows.push([caseyText('src/report-digest.js#w32'), String(rep.closed_without_diagnosis ?? caseyText('src/report-digest.js#w19'))])
+  return [
+    `| ${caseyText('src/report-digest.js#w26')} | ${caseyText('src/report-digest.js#w27')} |`,
+    '| --- | ---: |',
+    ...rows.map(([label, value]) => `| ${label} | ${value} |`),
+  ].join('\n')
+}
+
 export function digestText(rep, month) {
   const named = rep.by_disease.filter(d => d.disease !== SPARSE_BUCKET_KEY).slice(0, TOP_DISEASES)
   const bottom = rep.month_cases < MIN_AGGREGATE_CELL
@@ -71,20 +85,17 @@ export function digestText(rep, month) {
   ]
   if (rep.month_cases < MIN_AGGREGATE_CELL) {
     lines.push(caseyText("src/report-digest.js#w5"))
-  } else if (!rep.total) {
-    lines.push(caseyText("src/report-digest.js#w6"))
   } else {
-    lines.push(caseyText("src/report-digest.js#w7", [rep.total]))
-    const suspected = rep.by_status.find(x => x.status === 'suspected')
-    if (suspected) lines.push(caseyText("src/report-digest.js#w8", [suspected.count]))
-    if (rep.ruled_out) lines.push(caseyText("src/report-digest.js#w9", [rep.ruled_out]))
-    lines.push(caseyText("src/report-digest.js#w10") + (named.length ? named.map(d => `${printName(d.disease)} ${d.count}`).join(', ') : caseyText("src/report-digest.js#w11")))
-    lines.push(caseyText("src/report-digest.js#w12") + (rep.by_district.length ? rep.by_district.map(d => `${printName(d.district)} ${d.count}`).join(', ') : caseyText("src/report-digest.js#w13")))
-    lines.push(trendLine(rep, month))
-    lines.push(caseyText("src/report-digest.js#w14") + (rep.by_conclusion.length ? rep.by_conclusion.map(c => `${printName(c.conclusion)} ${c.count}`).join(', ') : caseyText("src/report-digest.js#w15")))
+    lines.push(headlineTable(rep))
+    if (!rep.total) {
+      lines.push(caseyText("src/report-digest.js#w6"))
+    } else {
+      lines.push(caseyText("src/report-digest.js#w10") + (named.length ? named.map(d => `${printName(d.disease)} ${d.count}`).join(', ') : caseyText("src/report-digest.js#w11")))
+      lines.push(caseyText("src/report-digest.js#w12") + (rep.by_district.length ? rep.by_district.map(d => `${printName(d.district)} ${d.count}`).join(', ') : caseyText("src/report-digest.js#w13")))
+      lines.push(trendLine(rep, month))
+      lines.push(caseyText("src/report-digest.js#w14") + (rep.by_conclusion.length ? rep.by_conclusion.map(c => `${printName(c.conclusion)} ${c.count}`).join(', ') : caseyText("src/report-digest.js#w15")))
+    }
   }
-  lines.push(caseyText("src/report-digest.js#w16") + (rep.total && rep.with_photo != null ? rep.with_photo + ' of ' + rep.total : caseyText("src/report-digest.js#w17")))
-  lines.push(caseyText("src/report-digest.js#w18") + (rep.closed_without_diagnosis ?? caseyText("src/report-digest.js#w19")))
   if (rep.truncated) lines.push(caseyText("src/report-digest.js#w20"))
   lines.push(caseyText("src/report-digest.js#w21", [MIN_AGGREGATE_CELL]))
   return lines.join('\n')
