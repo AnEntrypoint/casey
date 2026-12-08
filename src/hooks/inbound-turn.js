@@ -48,6 +48,7 @@ async function intakeOne(receiver, deps, ctx, msg) {
   if (denied) return { done: denied }
 
   const aged = await ageGate({ store, log, adapter, msg, channel, external_id, replyTo, platform })
+  if (aged?.replay) return { replay: aged.replay }
   if (aged) return { done: aged }
 
   const registered = await tryRegisterByCode({ store, log, adapter, msg, channel, external_id, replyTo, platform })
@@ -94,6 +95,7 @@ export async function runInboundTurn(receiver, deps, { platform, msg, channel, e
   const settled = startBurstSettle(msg)
   const first = await intakeOne(receiver, deps, ctx, msg)
   if (first.done) return first.done
+  if (first.replay) return runInboundTurn(receiver, deps, { platform, msg: first.replay, channel, external_id, replyTo })
   const caseRow = first.caseRow
   const group = await absorbBurst(receiver, deps, ctx, first, msg, settled)
   const { inboundText, typedText, media, ids: groupIds, promptNote = '', ingressRecorded = false, inboundChoices = null } = group

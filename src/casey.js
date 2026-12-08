@@ -21,7 +21,8 @@ import { caseDeliveryTarget, splitExternalId } from './hooks/handler.js'
 import { disposeAgent } from './agent/run-turn.js'
 import { applyDeliveryStatus, snapshotDeliveryStatus, countUndeliveredCases } from './delivery-status.js'
 import { operatorSendRefusal } from './hooks/staff-outbound.js'
-import { caseyText } from './deployment-text.js';
+import { caseyText } from './deployment-text.js'
+import { expireHeldMessages } from './age-declaration.js'
 
 const CASE_HEALTH_SET = new Set(ALL_HEALTH_TAGS)
 
@@ -285,6 +286,7 @@ export class Casey {
 
       const thresholds = await this.store.resolveThresholds(this.opts.healthThresholds)
       const summary = await sweepCases(this.store, now, thresholds, { log: this.log, notifyBreach })
+      await expireHeldMessages(this.store, now, this.log).catch(e => this.log?.warn?.('[casey] held age-declaration expiry failed', { error: e.message }))
 
       this._lastSweepAt = Date.now()
 
