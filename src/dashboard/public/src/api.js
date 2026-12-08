@@ -337,3 +337,5 @@ export const postContactRegister = (phone, name, tier) => post('/api/contacts/re
 export const fetchRoleInvites = () => json('/api/role-invites');
 export const postRoleInvite = (body) => post('/api/role-invites', body);
 export const deleteRoleInvite = (id) => del('/api/role-invites/' + encodeURIComponent(id));
+
+export const postAccount = (body) => post('/api/accounts', body);

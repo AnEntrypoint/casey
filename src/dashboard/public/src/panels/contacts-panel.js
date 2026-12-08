@@ -15,6 +15,7 @@ import { confirmDialog } from '../components/dialog-shell.js';
 import { TeamRegistration, tierOptions } from './team-registration.js';
 import { InviteCodes } from './invite-codes.js';
 import { BulkTeamAdd } from './bulk-team-add.js';
+import { AccountIssue } from './account-issue-panel.js';
 import { PersonsDialog, openPersonsDialog } from '../components/persons-dialog.js';
 import { word } from '../words.js';
 
@@ -168,6 +169,7 @@ export function ContactsPanel() {
             h('div', { class: 'ds-add-people-body' },
                 TeamRegistration({ isAdmin, onDone: () => loader.reload() }),
                 BulkTeamAdd({ onDone: () => loader.reload() }),
-                InviteCodes({ isAdmin }))),
+                InviteCodes({ isAdmin }),
+                AccountIssue({ isAdmin }))),
         PersonsDialog({}));
 }

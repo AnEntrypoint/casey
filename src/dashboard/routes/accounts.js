@@ -30,7 +30,8 @@ export function postAccount({ store, authed, isAdmin, createAccount }) {
     try {
       const { username, password, display_name, role, contact_phone, email } = req.body || {}
       const acct = await createAccount(store, { username, password, displayName: display_name, role, contactPhone: contact_phone, email, setupBaseUrl: requestBase(req) })
-      res.status(201).json({ account: publicAccount(acct), setup_email_error: acct.setup_email_error || null })
+      const sent = acct.setup_email_status === 'sent'
+      res.status(201).json({ account: publicAccount(acct), setup_email_error: acct.setup_email_error || null, setup_link: sent ? null : (acct.setup_link || null) })
     } catch (e) { res.status(400).json({ error: e.message }) }
   }
 }
