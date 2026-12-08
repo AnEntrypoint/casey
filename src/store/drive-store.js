@@ -157,7 +157,7 @@ export async function restoreStore({ client, folder, name, dbPath, log = null, c
   const found = await client.findStoreFile(folder, name)
   if (!found) {
     log?.warn?.('[casey] no store backup on Drive yet; starting with an empty store', { name })
-    return { restored: false, reason: 'no-backup' }
+    return { restored: false, reason: 'no-backup', gen: 0 }
   }
   const buf = await client.download(found.id)
   const digest = sha256(buf)
@@ -175,21 +175,23 @@ export async function restoreStore({ client, folder, name, dbPath, log = null, c
   }
   for (const suffix of ['-wal', '-shm']) fs.rmSync(dbPath + suffix, { force: true })
   fs.renameSync(tmp, dbPath)
-  log?.info?.('[casey] store restored from Drive', { bytes: buf.length, sha256: digest, revision: found.id, modifiedTime: found.modifiedTime })
-  return { restored: true, bytes: buf.length, sha256: digest, revision: found.id }
+  const gen = Number(found.appProperties?.gen || 0)
+  log?.info?.('[casey] store restored from Drive', { bytes: buf.length, sha256: digest, revision: found.id, modifiedTime: found.modifiedTime, gen })
+  return { restored: true, bytes: buf.length, sha256: digest, revision: found.id, gen }
 }
 
-export function createBackupQueue({ client, folder, name, dbPath, dataDir, log = null, snapshot = snapshotTo, now = () => Date.now() }) {
+export function createBackupQueue({ client, folder, name, dbPath, dataDir, gen = 0, log = null, snapshot = snapshotTo, now = () => Date.now() }) {
   let writeSeq = 0
   let durableSeq = 0
   let pending = []
   let inflight = null
   let retryTimer = null
   let closed = false
+  let fenced = false
   let failures = 0
   let lastError = null
   let backups = 0
-  let fileId = null
+  let generation = gen
   const windows = []
 
   const runCycle = async () => {
@@ -198,15 +200,20 @@ export function createBackupQueue({ client, folder, name, dbPath, dataDir, log =
     try {
       await snapshot(dbPath, tmp)
       const buf = fs.readFileSync(tmp)
-      if (!fileId) fileId = (await client.findStoreFile(folder, name))?.id || null
+      const remote = await client.findStoreFile(folder, name)
+      const remoteGen = remote ? Number(remote.appProperties?.gen || 0) : 0
+      if (remoteGen !== generation) {
+        fenced = true
+        throw new Error(`store on Drive is at generation ${remoteGen}, this instance restored generation ${generation}: another instance wrote it; backups stopped, restart to restore`)
+      }
       const done = await client.upload({
         folder,
         name,
-        id: fileId,
+        id: remote?.id || null,
         buf,
-        appProperties: { sha256: sha256(buf), bytes: String(buf.length), writes: String(coverSeq) },
+        appProperties: { sha256: sha256(buf), bytes: String(buf.length), writes: String(coverSeq), gen: String(generation + 1) },
       })
-      fileId = done.id || fileId
+      generation += 1
       const at = now()
       const covered = pending.filter((w) => w.seq <= coverSeq)
       pending = pending.filter((w) => w.seq > coverSeq)
@@ -215,6 +222,7 @@ export function createBackupQueue({ client, folder, name, dbPath, dataDir, log =
       backups += 1
       failures = 0
       lastError = null
+      return done
     } finally {
       fs.rmSync(tmp, { force: true })
     }
@@ -228,17 +236,17 @@ export function createBackupQueue({ client, folder, name, dbPath, dataDir, log =
   }
 
   const kick = () => {
-    if (closed || inflight || durableSeq >= writeSeq) return inflight
+    if (closed || fenced || inflight || durableSeq >= writeSeq) return inflight
     inflight = runCycle()
       .catch((err) => {
         failures += 1
         lastError = err.message
-        log?.error?.('[casey] store backup to Drive failed; will retry', { error: err.message, failures })
-        scheduleRetry()
+        log?.error?.('[casey] store backup to Drive failed', { error: err.message, failures, fenced })
+        if (!fenced) scheduleRetry()
       })
       .finally(() => {
         inflight = null
-        if (!closed && durableSeq < writeSeq && !retryTimer) kick()
+        if (!closed && !fenced && durableSeq < writeSeq && !retryTimer) kick()
       })
     return inflight
   }
@@ -252,7 +260,7 @@ export function createBackupQueue({ client, folder, name, dbPath, dataDir, log =
     },
     async flush(timeoutMs = 60000) {
       const deadline = now() + timeoutMs
-      while (durableSeq < writeSeq && now() < deadline) {
+      while (durableSeq < writeSeq && !fenced && now() < deadline) {
         if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; kick() }
         if (inflight) await inflight
         else kick()
@@ -272,6 +280,8 @@ export function createBackupQueue({ client, folder, name, dbPath, dataDir, log =
         durableWrites: durableSeq,
         unsavedWrites: writeSeq - durableSeq,
         backups,
+        fenced,
+        generation,
         failures,
         lastError,
         lossWindowMs: { count: sorted.length, p50: pct(50), p95: pct(95), max: sorted.length ? sorted[sorted.length - 1] : null },
@@ -284,13 +294,14 @@ export async function openDriveStore({ dbPath, dataDir, log = null, env = proces
   const config = driveStoreConfig(env)
   if (!config) return null
   const client = createDriveClient({ env: config.env, fetchImpl })
-  await restoreStore({ client, folder: config.folder, name: config.name, dbPath, log, createClientImpl })
+  const restored = await restoreStore({ client, folder: config.folder, name: config.name, dbPath, log, createClientImpl })
   return createBackupQueue({
     client,
     folder: config.folder,
     name: config.name,
     dbPath,
     dataDir,
+    gen: restored.gen,
     log,
     snapshot: snapshotImpl || ((src, dest) => snapshotTo(src, dest, createClientImpl)),
   })
