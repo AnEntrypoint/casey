@@ -610,6 +610,7 @@ export class Casey {
 
     await this._resumeSweepPromise?.catch(() => {})
     try { await this.drain() } catch {  }
+    try { await this.store.flushBackup(30000) } catch (e) { this.log?.warn?.('[casey] store flush at stop failed', { error: e.message }) }
     await this.store?.close()
     resetCaseStore()
   }

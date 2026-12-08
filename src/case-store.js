@@ -29,6 +29,7 @@ import { tagList } from './timestamp.js'
 import { reopenedWithoutDiagnosis } from './signoff-desk.js'
 import { evData, rowInt } from './safe.js'
 import { caseyText } from './deployment-text.js';
+import { openDriveStore, withWriteBackup } from './store/drive-store.js'
 
 export const AGENT_USER = { id: 'casey-agent', role: 'agent' }
 export const SYSTEM_USER = { id: 'casey-system', role: 'admin' }
@@ -68,6 +69,7 @@ export class CaseStore {
     this._machine = buildCaseMachine(this._wf)
 
     fs.mkdirSync(this.dataDir, { recursive: true })
+    this._drive = await openDriveStore({ dbPath: path.join(this.dataDir, 'db.sqlite'), dataDir: this.dataDir, log: this.log })
     this.thatcher = createThatcher({
       config: this.configPath,
       server: { hotReload: false },
@@ -148,7 +150,17 @@ export class CaseStore {
     return this._fieldEnums?.[entityDotField] || fallback
   }
 
+  async flushBackup(timeoutMs = 60000) {
+    if (!this._drive) return { durable: true, unsavedWrites: 0 }
+    return this._drive.flush(timeoutMs)
+  }
+
+  driveBackupStats() {
+    return this._drive ? this._drive.stats() : null
+  }
+
   async close() {
+    if (this._drive) { try { await this._drive.flush(30000) } catch (e) { this.log?.warn?.('[casey] store flush before close failed', { error: e.message }) } this._drive.stop() }
     try { await this.thatcher?.stop?.() }
     catch (e) { this.log?.warn?.('[casey] thatcher_stop_failed', { error: e.message }) }
     this.thatcher = null
@@ -164,10 +176,11 @@ export class CaseStore {
     if (this._tProxy) return this._tProxy
 
     const settings = readDomainSettings()
-    this._tProxy = withTestMaterial(installVersionGuard(createBusyRetryProxy(this.thatcher, this.log)), {
+    const guarded = withTestMaterial(installVersionGuard(createBusyRetryProxy(this.thatcher, this.log)), {
       cutoffMs: parseLaunchCutoff(settings.launch_cutoff),
       reporterTier: settings.tiers?.reporter || 'reporter',
     })
+    this._tProxy = this._drive ? withWriteBackup(guarded, this._drive) : guarded
     return this._tProxy
   }
 
