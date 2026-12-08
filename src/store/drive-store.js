@@ -169,9 +169,10 @@ export async function restoreStore({ client, folder, name, dbPath, log = null, c
   fs.writeFileSync(tmp, buf)
   await checkIntegrity(tmp, createClientImpl)
   if (fs.existsSync(dbPath)) {
-    const aside = `${dbPath}.before-restore-${Date.now()}`
+    const aside = `${dbPath}.before-restore`
+    fs.rmSync(aside, { force: true })
     fs.renameSync(dbPath, aside)
-    log?.warn?.('[casey] a local store existed before the Drive restore; kept it aside', { aside })
+    log?.warn?.('[casey] a local store existed before the Drive restore; kept the last one aside', { aside })
   }
   for (const suffix of ['-wal', '-shm']) fs.rmSync(dbPath + suffix, { force: true })
   fs.renameSync(tmp, dbPath)
