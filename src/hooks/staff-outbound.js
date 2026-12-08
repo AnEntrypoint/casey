@@ -34,10 +34,10 @@ export function staffLabel(contact) {
   return caseyText("src/hooks/staff-outbound.js#s1")
 }
 
-export async function outboundRefusal(store, caseRow, { canSend = null, sendReply = null, now = Date.now(), kind = 'message' } = {}) {
+export async function outboundRefusal(store, caseRow, { canSend = null, sendReply = null, now = Date.now(), kind = 'message', operator = false } = {}) {
   if (!caseRow) return { error: caseyText("src/hooks/staff-outbound.js#s2") }
 
-  const noStart = proactiveRefusal({ kind })
+  const noStart = proactiveRefusal({ kind, operator })
   if (noStart) return { error: noStart }
   if (!sendReply || (canSend && !canSend(caseRow.channel))) {
     return refusedSend('no_channel')
@@ -57,7 +57,7 @@ export async function outboundRefusal(store, caseRow, { canSend = null, sendRepl
 }
 
 export async function operatorSendRefusal(store, caseRow) {
-  const refusal = await outboundRefusal(store, caseRow, { sendReply: true })
+  const refusal = await outboundRefusal(store, caseRow, { sendReply: true, operator: true })
   return refusal.error || null
 }
 

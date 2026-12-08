@@ -13,8 +13,8 @@ export function proactiveMode(env = process.env) {
   return 'off'
 }
 
-export function proactiveRefusal({ kind = 'message', env = process.env } = {}) {
-  if (proactiveMode(env) === 'window') return null
+export function proactiveRefusal({ kind = 'message', operator = false, env = process.env } = {}) {
+  if (operator || proactiveMode(env) === 'window') return null
   const base = vocabText('ui.proactive_refused_base', caseyText("src/proactive-sends.js#w1"))
   if (kind === 'staff_nudge') return `${base} ${vocabText('ui.proactive_refused_nudge', caseyText("src/proactive-sends.js#w2"))}`
   return `${base} ${vocabText('ui.proactive_refused_person', caseyText("src/proactive-sends.js#w3"))}`
